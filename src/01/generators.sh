@@ -1,0 +1,59 @@
+#!/bin/bash
+
+# Генерирует имя с сохранением порядка символов и использованием всех символов
+generate_ordered_name() {
+    local chars="$1"
+    local min_length="$2"
+
+    local date_suffix=$(date +%d%m%y)
+    local base_name=""
+    local char_count=${#chars}
+
+    # Гарантируем использование всех символов хотя бы раз
+    for ((i=0; i<char_count; i++)); do
+        base_name="${base_name}${chars:$i:1}"
+    done
+
+    # Добавляем случайные символы из заданного набора до минимальной длины
+    while [ ${#base_name} -lt $min_length ]; do
+        local index=$((RANDOM % char_count))
+        base_name="${base_name}${chars:$index:1}"
+    done
+
+    # Добавляем дополнительные символы для разнообразия
+    local extra_chars=$((RANDOM % 5))
+    for ((i=0; i<extra_chars; i++)); do
+        local index=$((RANDOM % char_count))
+        base_name="${base_name}${chars:$index:1}"
+    done
+
+    echo "${base_name}_${date_suffix}"
+}
+
+# Генерирует расширение файла
+generate_extension() {
+    local chars="$1"
+    local max_length="$2"
+
+    local extension=""
+    local char_count=${#chars}
+    local length=$((1 + RANDOM % max_length))
+
+    # Используем все символы если возможно, иначе случайные
+    if [ $length -ge $char_count ]; then
+        extension="$chars"
+        # Добавляем случайные символы если нужно
+        while [ ${#extension} -lt $length ]; do
+            local index=$((RANDOM % char_count))
+            extension="${extension}${chars:$index:1}"
+        done
+        else
+        # Используем часть символов
+        for ((i=0; i<length; i++)); do
+            local index=$((RANDOM % char_count))
+            extension="${extension}${chars:$index:1}"
+        done
+    fi
+
+    echo "$extension"
+}

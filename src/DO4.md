@@ -358,3 +358,169 @@
 5.  HTTP Status Codes (Коды ответа)
 6.  Referrers (Источники)
 7.   User Agents (Браузеры)
+8.   
+## Part 7. Prometheus и Grafana
+- Создаем пользователя для Prometheus
+1. sudo useradd --no-create-home --shell /bin/false prometheus
+- Создали пользователя prometheus без домашней директории
+- Это безопасность - сервис работает под отдельным пользователем
+1. sudo mkdir /etc/prometheus /var/lib/prometheus
+- /etc/prometheus - для конфигурационных файлов
+- /var/lib/prometheus - для базы данных временных рядов
+2. sudo chown prometheus:prometheus /etc/prometheus /var/lib/prometheus
+- ![ Создаем пользователя](ScreenShots/Part7/S1.png)
+- Скачиваем и устанавливаем Prometheus
+1. cd /tmp
+2. wget https://github.com/prometheus/prometheus/releases/download/v2.47.0/prometheus-2.47.0.linux-amd64.tar.gz
+- Скачали официальный релиз Prometheus
+3. tar xvf prometheus-2.47.0.linux-amd64.tar.gz
+- Распаковали архив
+4. cd prometheus-2.47.0.linux-amd64
+- Скопировали исполняемый файл в /usr/local/bin/
+- ![  Скачиваем Prometheus](ScreenShots/Part7/S2.png)
+- ![Устанавливаем](ScreenShots/Part7/S3.png)
+
+- Копируем бинарники
+1. sudo cp prometheus /usr/local/bin/
+2. sudo cp promtool /usr/local/bin/
+3. sudo chown prometheus:prometheus /usr/local/bin/prometheus /usr/local/bin/promtool
+- ![Копируем](ScreenShots/Part7/S4.png)
+
+- Копируем конфиги
+1. sudo cp -r consoles /etc/prometheus
+2. sudo cp -r console_libraries /etc/prometheus
+3. sudo cp prometheus.yml /etc/prometheus/
+4. sudo chown -R prometheus:prometheus /etc/prometheus
+- ![Копируем](ScreenShots/Part7/S5.png)
+- Создаем файл конфигурации Prometheus
+- sudo nano /etc/prometheus/prometheus.yml
+- ![файл конфиг](ScreenShots/Part7/S6.png)
+- sudo chown prometheus:prometheus /etc/prometheus/prometheus.yml
+
+- Создаем systemd service
+- sudo nano /etc/systemd/system/prometheus.service 
+- ![systemd service](ScreenShots/Part7/S7.png)
+
+- Запускаем Prometheus
+1. sudo systemctl daemon-reload
+- daemon-reload - перечитал конфигурацию systemd
+2. sudo systemctl start prometheus
+3. sudo systemctl enable prometheus
+- enable - включил автозапуск при boot
+- ![systemd service](ScreenShots/Part7/S8.png)
+- Проверка 
+- ![systemd service](ScreenShots/Part7/S9.png)
+
+- Установка Node Exporter
+- # Скачиваем и устанавливаем Node Exporter
+1. cd /tmp
+2. wget https://github.com/prometheus/node_exporter/releases/download/v1.6.1/node_exporter-1.6.1.linux-amd64.tar.gz
+3. tar xvf node_exporter-1.6.1.linux-amd64.tar.gz
+4. cd node_exporter-1.6.1.linux-amd64
+- Копируем бинарник
+- sudo cp node_exporter /usr/local/bin/
+- sudo chown prometheus:prometheus /usr/local/bin/node_exporter
+
+- Создаем systemd service для Node Exporter
+- sudo nano /etc/systemd/system/node_exporter.service
+- ![systemd service](ScreenShots/Part7/S10.png)
+- Запускаем Node Exporter
+- sudo systemctl daemon-reload
+- sudo systemctl start node_exporter
+- sudo systemctl enable node_exporter
+
+
+- Устанавливаем Grafana
+1. sudo apt-get install -y software-properties-common
+2. sudo add-apt-repository "deb https://packages.grafana.com/oss/deb stable main"
+3. wget -q -O - https://packages.grafana.com/gpg.key | sudo apt-key add -
+4. sudo apt-get update
+5. sudo apt-get install grafana
+
+- Запускаем Grafana
+1. sudo systemctl daemon-reload
+2. sudo systemctl start grafana-server
+3. sudo systemctl enable grafana-server
+- ![systemd service](ScreenShots/Part7/S11.png)
+
+- Откроем порты в брандмауэре
+- sudo ufw allow 3000/tcp
+- sudo ufw allow 9090/tcp
+- sudo ufw allow 9100/tcp
+
+- Проверяем что все работает 
+1. sudo systemctl status prometheus
+2. sudo systemctl status node_exporter  
+3. sudo systemctl status grafana-server
+
+- Через винду подключаемся к VM
+- ssh -L 9090:localhost:9090 -L 3000:localhost:3000 -L 9100:localhost:9100 user1@192.168.56.101
+
+- Теперь можно открывать 
+- Grafana: http://localhost:3000
+1. Логин: admin 
+2. Пароль: admin
+- Prometheus: http://localhost:9090
+- Node Exporter метрики: http://localhost:9100/metrics
+
+- Настройка Grafana:
+- ![Grafana](ScreenShots/Part7/S12.png)
+- В Grafana - Configuration  - Data Sources - Add data source - Prometheus
+- URL: http://localhost:9090
+- Save & Test
+- ![Grafana](ScreenShots/Part7/S13.png)
+
+- Импортируйте дашборд
+- Create - Import
+- В поле Import via grafana.com введим : 1860 - Load
+- Выберите Prometheus как Data Source - Import
+- ![Grafana](ScreenShots/Part7/S14.png)
+- ![Grafana](ScreenShots/Part7/S15.png)
+
+- Установливаем stress
+- user1@ws1:~$ sudo apt-get install -y stress
+- Запускаем
+- stress -c 2 -i 1 -m 1 --vm-bytes 32M -t 30s
+
+- Засоряем систему с помощью скрипта из второй части
+- ![Grafana](ScreenShots/Part7/S15.png)
+- Смотрим даш борды в Grafana
+- ![Grafana](ScreenShots/Part7/S15.png)
+
+## Part 8. Готовый дашборд
+# Установка готового дашборда Node Exporter Quickstart
+- Create - Import
+- Введим ID: 15172 (Node Exporter Quickstart and Dashboard)
+- Load
+- Выбераем Prometheus как Data Source
+- Import
+- Запускаем тест stress -c 2 -i 1 -m 1 --vm-bytes 32M -t 30s
+- ![Grafana](ScreenShots/Part8/S1.png)
+- ![Grafana](ScreenShots/Part8/S2.png)
+- ![Grafana](ScreenShots/Part8/S3.png)
+
+# Подготовка к сетевым тестам
+- На основной VM (ws1) установим iperf3
+- sudo apt-get install -y iperf3
+- Запускаем iperf3 сервер на ws1
+- iperf3 -s
+
+- На второй VM (ws2) также установим
+- Установим iperf3
+- sudo apt-get install -y iperf3
+- Установим Node Exporter 
+- cd /tmp
+- wget https://github.com/prometheus/node_exporter/releases/download/v1.6.1/node_exporter-1.6.1.linux-amd64.tar.gz
+- tar xvf node_exporter-1.6.1.linux-amd64.tar.gz
+- sudo cp node_exporter-1.6.1.linux-amd64/node_exporter /usr/local/bin/
+- sudo ./node_exporter
+
+
+- Настройка Prometheus для сбора с обеих машин
+- sudo nano /etc/prometheus/prometheus.yml
+- ![Grafana](ScreenShots/Part8/S4.png)
+- Теперь запустим сетевой тест
+- iperf3 -c 192.168.56.101 -t 60
+-  ![Grafana](ScreenShots/Part8/S5.png)
+-  ![Grafana](ScreenShots/Part8/S6.png)
+-  ![Grafana](ScreenShots/Part8/S6.png)
